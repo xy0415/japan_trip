@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>唐寶寶日本行</title>
+<style>
+:root{--paper:#faf9f6;--ink:#111;--muted:#8a8a8a;--line:#efefef;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 15px/1.7 system-ui,"Noto Sans TC",sans-serif}
+.wrap{width:min(720px,calc(100% - 32px));margin:auto}
+header{padding:56px 0 32px}
+.eyebrow{font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
+h1,h2,h3,strong,th,summary{font-weight:700}
+h1{font-size:clamp(36px,7vw,60px);letter-spacing:-.06em;line-height:1.12;margin:0 0 14px}
+h2,h3{font-size:18px;line-height:1.4;margin:0 0 8px}
+p{margin:0 0 8px}p:last-child{margin-bottom:0}
+.mono,time,td:last-child,.progress{font-family:var(--mono);font-variant-numeric:tabular-nums}
+nav{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:22px;padding-top:15px;border-top:1px solid var(--line)}
+a{color:inherit;text-decoration:none}a:hover{text-decoration:underline;text-underline-offset:4px}
+nav a,.text-link{display:inline-block;transition:transform .16s ease}
+nav a:hover,.text-link:hover{transform:translateX(2%)}
+:focus-visible{outline:2px solid var(--ink);outline-offset:4px}
+main{display:grid;gap:24px;padding-bottom:48px}
+.card{border:1px solid var(--line);border-radius:16px;background:#fff;padding:24px}
+.ticket+.ticket{margin-top:12px}
+.ticket{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:12px;margin-bottom:12px}
+.ticket>div{padding:14px 16px;min-width:0}
+.ticket>div+div{border-left:1px dashed #c8c8c8}
+.airport{display:block;font-size:clamp(22px,5vw,34px);line-height:1.15;letter-spacing:-.06em}
+.note{color:#666;font-size:13px}.flight-label{margin-top:18px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:6px 20px;margin:14px 0}
+dt{color:#666}dd{margin:0}
+.days{display:flex;gap:8px 15px;flex-wrap:wrap;margin:15px 0 8px}
+.days a{font-family:var(--mono);text-decoration:underline;text-underline-offset:4px;padding:4px 0}
+.timeline{list-style:none;border-left:2px solid var(--line);padding:0 0 0 20px;margin:0 0 0 5px}
+.timeline li{position:relative;padding:0 0 20px}
+.timeline li:last-child{padding-bottom:1px}
+.timeline li::before{content:"";position:absolute;left:-26px;top:7px;width:8px;height:8px;border:1px solid var(--ink);border-radius:50%;background:#fff}
+details{border-top:1px solid var(--line);padding:13px 0}
+details:last-child{padding-bottom:0}summary{cursor:pointer}details[open] summary{margin-bottom:15px}
+table{width:100%;border-collapse:collapse;margin:8px 0 12px;text-align:left}
+td,th{padding:10px 5px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
+td:last-child,th:last-child{text-align:right;padding-right:0;white-space:nowrap}
+.check-head{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.checklist{list-style:none;padding:0;margin:0}
+.checklist label{display:flex;gap:12px;align-items:center;min-height:44px;border-bottom:1px solid var(--line);cursor:pointer}
+.checklist input{appearance:none;width:16px;height:16px;flex:0 0 16px;margin:0;border:1px solid var(--ink);border-radius:2px;display:grid;place-items:center}
+.checklist input:checked::after{content:"";width:4px;height:8px;border:solid var(--ink);border-width:0 1px 1px 0;transform:translateY(-1px) rotate(45deg)}
+.checklist input:checked+span{color:#777;text-decoration:line-through}
+.top{margin-top:10px}
+@media(max-width:420px){header{padding-top:38px}.card{padding:20px}.ticket>div{padding:10px}.ticket p{font-size:13px}dl{gap:6px 12px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+@media print{body{background:white}header{padding-top:12px}nav,.days,.top{display:none}.card{break-inside:avoid}}
+</style>
+</head>
+<body id="top">
+<header class="wrap">
+<p class="eyebrow">Tokyo · Japan</p>
+<h1>唐寶寶日本行</h1>
+<p class="mono">2027.01.18 — 01.22</p>
+<nav aria-label="頁面導覽"><a href="#flights">機票 →</a><a href="#stay">住宿 →</a><a href="#plan">行程 →</a><a href="#costs">費用 →</a><a href="#check">清單 →</a></nav>
+</header>
+<main class="wrap">
+<section id="flights" class="card">
+<p class="eyebrow">Flights</p><h2>長榮航空｜往返登機資訊</h2>
+<p class="eyebrow flight-label">Outbound · 01.18 · BR198</p>
+<div class="ticket"><div><strong class="airport mono">TPE</strong><p>桃園・第 2 航廈</p><time datetime="2027-01-18T08:50+08:00">08:50</time></div><div><strong class="airport mono">NRT</strong><p>成田・第 1 航廈</p><time datetime="2027-01-18T12:55+09:00">12:55</time></div></div>
+<p class="eyebrow flight-label">Return · 01.22 · BR195</p>
+<div class="ticket"><div><strong class="airport mono">NRT</strong><p>成田・第 1 航廈</p><time datetime="2027-01-22T20:20+09:00">20:20</time></div><div><strong class="airport mono">TPE</strong><p>桃園・第 2 航廈</p><time datetime="2027-01-22T23:25+08:00">23:25</time></div></div>
+<p class="note">時間為當地時間。個別航班依各自的電子行程單。</p>
+<details><summary>每人行李額度</summary><dl><dt>託運</dt><dd>1 件 × 23 kg，三邊合計 158 cm</dd><dt>手提</dt><dd>1 件 × 7 kg，56 × 36 × 23 cm</dd><dt>個人物品</dt><dd>1 件，40 × 30 × 10 cm</dd></dl></details>
+</section>
+<section id="stay" class="card"><p class="eyebrow">Stay</p><h2>TABI Asakusa</h2><dl><dt>入住</dt><dd class="mono">2027.01.18</dd><dt>退房</dt><dd class="mono">2027.01.22</dd><dt>住宿</dt><dd>5 人・1 房・4 晚</dd><dt>訂房總額</dt><dd class="mono">NT$29,935 / ¥145,728</dd></dl><a class="text-link" href="https://www.google.com/maps/search/?api=1&amp;query=TABI%20Asakusa">開啟住宿地圖 →</a></section>
+<section id="plan" class="card">
+<p class="eyebrow">Itinerary</p><h2>五日行程</h2>
+<nav class="days" aria-label="日期導覽"><a href="#d18">01.18</a><a href="#d19">01.19</a><a href="#d20">01.20</a><a href="#d21">01.21</a><a href="#d22">01.22</a></nav>
+<details id="d18" open><summary><time datetime="2027-01-18">01.18 MON</time>　抵達東京・澀谷</summary><ol class="timeline">
+<li><p><time>12:55</time>　成田機場抵達</p><p class="note">前往淺草住宿，安置行李。</p></li>
+<li><p>澀谷逛街</p><p class="note">保留自由購物時間。</p></li>
+<li><p><time>18:00</time>　Shabu禪 澀谷店</p><p class="note">晚餐已訂位。</p></li>
+</ol></details>
+<details id="d19"><summary><time datetime="2027-01-19">01.19 TUE</time>　東京市區</summary><ol class="timeline">
+<li><p><time>10:00</time>　吉伊卡哇</p><p class="note">已預約。場館地址以票券為準。</p></li>
+<li><p>皇居 → 東京鐵塔</p></li><li><p>池袋 → 新宿</p></li>
+</ol></details>
+<details id="d20"><summary><time datetime="2027-01-20">01.20 WED</time>　南町田・橫濱</summary><ol class="timeline">
+<li><p><time>10:30</time>　史努比博物館</p><p class="note">已購票。</p></li>
+<li><p>南町田 Grandberry Park</p><p class="note"><time>16:30</time> 後離開南町田。</p></li>
+<li><p>橫濱纜車・汽車道・紅磚倉庫</p><p class="note">晚餐與散步彈性安排。</p></li>
+</ol></details>
+<details id="d21"><summary><time datetime="2027-01-21">01.21 THU</time>　鎌倉・江之島</summary><ol class="timeline">
+<li><p>鶴岡八幡宮 → 小町通</p><p class="note">從住宿出發，至鎌倉原規劃約 90–110 分鐘。</p></li>
+<li><p>高德院大佛 → 江之電 → 鎌倉高校前</p></li>
+<li><p>江之島</p><p class="note">湘南寶石冬季點燈為備選。新江之島水族館當日休館。</p></li>
+</ol></details>
+<details id="d22"><summary><time datetime="2027-01-22">01.22 FRI</time>　淺草・返台</summary><ol class="timeline">
+<li><p>退房 → 淺草寺 → 上野 → 秋葉原</p></li>
+<li><p>取行李 → 成田機場</p><p class="note">原規劃搭 Access Express，從住宿估約 80–105 分鐘。建議 <time>17:20</time> 前到成田。</p></li>
+<li><p><time>20:20</time>　成田起飛</p><p class="note"><time>23:25</time> 抵達桃園。</p></li>
+</ol></details>
+</section>
+<section id="costs" class="card"><p class="eyebrow">Costs</p><h2>費用速查</h2>
+<table><thead><tr><th scope="col">項目</th><th scope="col">口徑</th><th scope="col">金額</th></tr></thead><tbody>
+<tr><td>TABI Asakusa</td><td>4 晚合計</td><td>NT$29,935</td></tr>
+<tr><td>Access Express 至成田</td><td>單程／人</td><td>約 ¥1,400</td></tr>
+<tr><td>江之電一日券</td><td>每人</td><td>約 ¥800</td></tr>
+</tbody></table><p class="note">住宿依訂房資料。交通價格沿用原行程估算，出發前以業者公告為準。</p></section>
+<section id="check" class="card"><p class="eyebrow">Checklist</p><div class="check-head"><h2>出發清單</h2><output class="progress" id="progress" aria-live="polite"></output></div><p class="note">勾選進度儲存在這個瀏覽器。</p>
+<ul class="checklist">
+<li><label><input type="checkbox" id="passport"><span>護照及兵役出境相關文件</span></label></li>
+<li><label><input type="checkbox" id="tickets"><span>離線保存機票、訂房確認及預約票券</span></label></li>
+<li><label><input type="checkbox" id="luggage"><span>確認行李件數及重量</span></label></li>
+<li><label><input type="checkbox" id="ic"><span>準備交通卡或手機交通卡</span></label></li>
+<li><label><input type="checkbox" id="airport"><span>確認回程機場交通及航廈</span></label></li>
+</ul><p class="top"><a class="text-link" href="#top">回到頂部 ↑</a></p></section>
+</main>
+<script>
+const key = 'tokyo-trip-2027-checklist';
+const inputs = [...document.querySelectorAll('.checklist input')];
+const progress = document.getElementById('progress');
+function updateProgress() {
+  progress.textContent = inputs.filter(input => input.checked).length + ' / ' + inputs.length;
+}
+function openLinkedDay() {
+  const linked = document.getElementById(location.hash.slice(1));
+  if (linked instanceof HTMLDetailsElement) linked.open = true;
+}
+try {
+  const saved = JSON.parse(localStorage.getItem(key));
+  if (Array.isArray(saved)) inputs.forEach(input => { input.checked = saved.includes(input.id); });
+} catch {}
+document.querySelector('.checklist').addEventListener('change', () => {
+  try { localStorage.setItem(key, JSON.stringify(inputs.filter(input => input.checked).map(input => input.id))); } catch {}
+  updateProgress();
+});
+document.querySelector('.days').addEventListener('click', event => {
+  const link = event.target.closest('a[href^="#"]');
+  if (link) document.getElementById(link.hash.slice(1)).open = true;
+});
+window.addEventListener('hashchange', openLinkedDay);
+openLinkedDay();
+updateProgress();
+</script>
+</body>
+</html>
