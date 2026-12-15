@@ -10,6 +10,6 @@ Run `npm test` for API, concurrency, encryption, persistence failure and indepen
 - `STORAGE_HOOK_TOKEN`: gateway credential, server-side only.
 - `PORT`: supplied by hosting provider; defaults to 10000.
 
-Production refuses to start without durable storage. The Make gateway reads and writes a private encrypted Drive file. Its write flow must run sequentially and compare the incoming `base` against the current file before replacing it, then respond with `{"ok":true}`. The API verifies any ambiguous write result by reading the file again. No Drive account credentials or storage URLs are shipped to the browser.
+Production refuses to start without durable storage. The Make gateway reads and writes a private encrypted Drive file. Its write flow must run sequentially and compare the incoming `base` against the current file before replacing it, and acknowledge receipt asynchronously. The API polls the read gateway until the exact encrypted snapshot is durably visible before acknowledging the client. No Drive account credentials or storage URLs are shipped to the browser.
 
 The frontend adapter is `../sync-client.js`; its credentials and endpoint remain placeholders in source. The deployed app includes the configured adapter inside its encrypted payload. Existing local records are preserved for an explicit merge; offline changes and conflict drafts remain on the originating device until acknowledged or resolved.

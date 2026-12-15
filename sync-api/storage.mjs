@@ -8,7 +8,10 @@ export class HookStore {
  async load(){const blob=await this.readBlob();return {blob,document:unseal(blob,this.config.key)};}
  async save(base,document){const blob=seal(document,this.config.key);let acknowledged=false;
   try {const r=await fetch(this.config.writeUrl,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token:this.config.token,base,blob}),signal:AbortSignal.timeout(55000)});const text=await r.text();acknowledged=r.ok&&text.trim()==='{"ok":true}';}catch{}
-  if(!acknowledged){try{const observed=await this.readBlob();if(observed!==blob)throw new Problem(409,'其他裝置剛更新帳本，正在重新整理。');}catch(e){if(e instanceof Problem&&e.status===409)throw e;throw new Problem(503,'未能確認雲端保存，請保留待同步資料並重試。');}}
+  if(!acknowledged){let known=false;for(let attempt=0;attempt<15;attempt++){
+   try{const observed=await this.readBlob();known=true;if(observed===blob)return blob;if(observed!==base)throw new Problem(409,'其他裝置剛更新帳本，正在重新整理。');}catch(e){if(e instanceof Problem&&e.status===409)throw e;}
+   await new Promise(resolve=>setTimeout(resolve,1000));
+  }throw new Problem(503,known?'雲端尚未確認保存，請保留待同步資料並重試。':'未能確認雲端保存，請保留待同步資料並重試。');}
   return blob;
  }
 }
