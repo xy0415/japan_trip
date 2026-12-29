@@ -1,0 +1,5 @@
+app*.html
+build.py
+.sync-secrets.json
+*.env
+node_modules/
