@@ -1136,16 +1136,90 @@ function __routeImage(i){
 }
 routeMapCard=function(i){
  return '<section class="card map-card static-map-card" aria-label="當日靜態景點路線地圖">'+
-   '<div class="static-map-image"><a class="static-map-link" target="_blank" rel="noopener" aria-label="開啟 Day '+(i+1)+' 完整路線圖片"><img data-route-image="'+i+'" alt="Day '+(i+1)+' 景點及交通路線地圖" width="1600" height="'+[1580,1450,1490,1842,1580][i]+'"></a><p class="static-map-state" role="status">正在載入路線圖片…</p></div>'+
+   '<div class="static-map-image"><button type="button" class="static-map-link" aria-haspopup="dialog" aria-label="開啟 Day '+(i+1)+' 完整路線圖片"><img data-route-image="'+i+'" alt="Day '+(i+1)+' 景點及交通路線地圖" width="1600" height="'+[1580,1450,1490,1842,1580][i]+'"></button><p class="static-map-state" role="status">正在載入路線圖片…</p></div>'+
    '<div class="map-footer static-map-footer"><small>地圖編號對照下方行程｜綠色為電車連線，橘色為步行示意；非逐步導航。點圖片可放大。</small>'+
    '<small>底圖：<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">日本國土地理院（加註）</a>；第4天鐵路：<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>。'+(i===3?' <a href="https://www.enoden.co.jp/tourism/ticket/noriorikun/" target="_blank" rel="noopener">江之電一日券 ¥800</a>':'')+'</small></div></section>';
 };
+// Keep the current itinerary mounted while viewing the full-resolution map.
+const viewer=document.createElement('dialog');
+viewer.id='map-viewer';
+viewer.setAttribute('aria-label','路線地圖');
+viewer.innerHTML='<div class="map-pan"><div class="map-stage"><img draggable="false"></div></div><div class="map-exit"><button type="button" aria-label="關閉地圖" autofocus>×</button></div>';
+document.body.append(viewer);
+const pan=viewer.querySelector('.map-pan'),photo=viewer.querySelector('img'),exit=viewer.querySelector('.map-exit');
+let zoom=1,pinch=null,originButton,returnY,closing=false;
+function positionExit(){
+ if(!viewer.open)return;
+ const v=window.visualViewport;
+ if(v)exit.style.transform='translate('+(v.offsetLeft+v.width-viewer.clientWidth)+'px,'+v.offsetTop+'px) scale('+(1/v.scale)+')';
+}
+function sizePhoto(scale,x=pan.clientWidth/2,y=pan.clientHeight/2){
+ const box=photo.getBoundingClientRect(),rx=(x-box.left)/box.width,ry=(y-box.top)/box.height;
+ zoom=Math.max(1,Math.min(8,scale));
+ const fit=Math.min(pan.clientWidth-24,(pan.clientHeight-32)*photo.naturalWidth/photo.naturalHeight,photo.naturalWidth);
+ photo.style.width=fit*zoom+'px';
+ photo.style.cursor=zoom===1?'zoom-in':'zoom-out';
+ pan.scrollLeft=rx*photo.offsetWidth-x;
+ pan.scrollTop=ry*photo.offsetHeight-y;
+ positionExit();
+}
+function showMap(btn,push){
+ const img=btn?.querySelector('img');
+ if(!img?.naturalWidth||viewer.open)return;
+ originButton=btn;returnY=scrollY;closing=false;pinch=null;
+ if(push)history.pushState({routeViewer:img.dataset.routeImage},'',location.href);
+ photo.alt=img.alt;photo.src=img.src;
+ document.documentElement.classList.add('map-open');
+ viewer.showModal();
+ sizePhoto(1);
+}
+function dismissMap(){
+ if(!viewer.open||closing)return;
+ closing=true;
+ history.back();
+}
+document.addEventListener('click',e=>{
+ const btn=e.target.closest('.static-map-link');
+ if(btn){e.preventDefault();showMap(btn,true);}
+});
+viewer.addEventListener('cancel',e=>{e.preventDefault();dismissMap();});
+viewer.addEventListener('click',e=>{
+ if(e.target===photo)sizePhoto(zoom===1?2.5:1,e.clientX,e.clientY);
+ else dismissMap();
+});
+window.addEventListener('popstate',e=>{
+ if(e.state?.routeViewer!=null){
+  const img=document.querySelector('[data-route-image]');
+  if(img?.dataset.routeImage===e.state.routeViewer)showMap(img.parentElement,false);
+ }else if(viewer.open){
+  viewer.close();
+  document.documentElement.classList.remove('map-open');
+  originButton.focus({preventScroll:true});
+  window.scrollTo({top:returnY,behavior:'instant'});
+ }
+});
+window.addEventListener('resize',()=>{if(viewer.open)sizePhoto(zoom);});
+window.visualViewport?.addEventListener('resize',positionExit);
+window.visualViewport?.addEventListener('scroll',positionExit);
+photo.onload=()=>{if(viewer.open)sizePhoto(1);};
+// Two-finger enlargement stays inside the scroller. One finger pans natively.
+function distance(a,b){return Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);}
+pan.addEventListener('touchstart',e=>{
+ if(e.touches.length===2)pinch={start:distance(...e.touches),zoom};
+},{passive:true});
+pan.addEventListener('touchmove',e=>{
+ if(!pinch||e.touches.length!==2)return;
+ e.preventDefault();
+ const [a,b]=e.touches;
+ sizePhoto(pinch.zoom*distance(a,b)/pinch.start,(a.clientX+b.clientX)/2,(a.clientY+b.clientY)/2);
+},{passive:false});
+for(const event of ['touchend','touchcancel'])pan.addEventListener(event,()=>{pinch=null;},{passive:true});
 function hydrateRouteImages(){
  document.querySelectorAll('[data-route-image]:not([data-loading])').forEach(function(img){
    var i=Number(img.dataset.routeImage),box=img.closest('.static-map-image'),state=box.querySelector('.static-map-state');
    img.dataset.loading='1';
    __routeImage(i).then(function(url){
-     if(!img.isConnected)return;img.src=url;img.closest('a').href=url;state.hidden=true;
+     if(!img.isConnected)return;img.src=url;state.hidden=true;
    }).catch(function(){if(!img.isConnected)return;state.textContent='圖片未能載入，切換日期或重新整理後可再試。';});
  });
 }
@@ -1253,6 +1327,15 @@ render();
 </script>
 
 <style>
+.static-map-link{display:block;width:100%;padding:0;border:none;background:none}
+html.map-open,html.map-open body{overflow:hidden;overscroll-behavior:none}
+#map-viewer{position:fixed;inset:0;margin:0;padding:0;border:0;border-radius:0;width:100%;height:100%;max-width:none;max-height:none;overflow:hidden;background:#101713ed;color:white}
+#map-viewer::backdrop{background:#10171388}
+#map-viewer .map-pan{position:absolute;inset:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-x pan-y}
+#map-viewer .map-stage{display:grid;place-items:center;min-width:100%;min-height:100%;width:max-content}
+#map-viewer img{display:block;max-width:none;height:auto;cursor:zoom-in;user-select:none;-webkit-touch-callout:none}
+#map-viewer .map-exit{position:absolute;right:0;top:0;transform-origin:top right;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 0 0;pointer-events:none}
+#map-viewer button{display:grid;place-items:center;width:46px;height:46px;padding:0;border-radius:50%;border:2px solid white;background:#203d33;color:white;font:32px/1 sans-serif;box-shadow:0 2px 9px #0006;pointer-events:auto;cursor:pointer}
 .static-map-card{padding:12px!important;overflow:hidden}
 .static-map-image{width:100%;position:relative;overflow:hidden;background:#f6f8f5;border-radius:12px}
 .static-map-image img{display:block;width:100%;height:auto;max-width:100%;object-fit:contain;cursor:zoom-in}
