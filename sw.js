@@ -1,4 +1,4 @@
-const CACHE='trip-pwa-20261231-v7';
+const CACHE='trip-pwa-20261231-v8';
 const scope=new URL(self.registration.scope);
 const files=['index.html','private.html','manifest.webmanifest','pwa-start.js','icons/app-180.png','icons/app-192.png','icons/app-512.png','icons/app-maskable-512.png',...Array.from({length:5},(_,i)=>'route-assets/public-route-'+(i+1)+(i===4?'-v2':'')+'.webp')];
 const target=path=>new URL(path,scope).href;
