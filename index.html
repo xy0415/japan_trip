@@ -489,7 +489,7 @@ const debts=()=>extra.bills.flatMap(b=>Object.keys(b.shares).filter(p=>p!==b.pay
 const memberName=id=>extra.members[Number(id)]||'未知成員';
 const personOptions=selected=>extra.members.map((m,i)=>'<option value="'+i+'" '+(String(i)===String(selected)?'selected':'')+'>'+esc(m)+'</option>').join('');
 const optionList=(items,selected)=>items.map(i=>'<option '+(i===selected?'selected':'')+'>'+i+'</option>').join('');
-function expenses(){return '<section class="card">'+sectionHead('wallet','五人旅行分帳','代付、分次還款、剩餘應收一目了然')+tabButtons(['新增支出','待結清','明細','備份與成員'],ledgerTab,'ledger-tab')+'<p class="muted">'+(ledgerTab==='新增支出'?'選付款人，再勾選實際參與的人。付款人沒參與也能代付。':'日圓與台幣分開結清；還款不會重複算成旅費。')+'</p>'+ledgerContent()+stateMessage()+'</section>'+ledgerTotals();}
+function expenses(){return '<section class="card">'+sectionHead('wallet','五人旅行分帳','代付、分次還款、剩餘應收一目了然')+tabButtons(['新增支出','待結清','結算','明細','備份與成員'],ledgerTab,'ledger-tab')+'<p class="muted">'+(ledgerTab==='結算'?'依已記錄的還款分幣別抵銷。建議轉帳不會自動修改帳目。':ledgerTab==='新增支出'?'選付款人，再勾選實際參與的人。付款人沒參與也能代付。':'日圓與台幣分開結清；還款不會重複算成旅費。')+'</p>'+ledgerContent()+stateMessage()+'</section>'+ledgerTotals();}
 // Pre-upgrade devices may still have the old public placeholders while offline.
 // Resolve only the display text. Leave stored records and queued operations intact.
 function expenseLabel(b){
@@ -498,17 +498,58 @@ function expenseLabel(b){
  if(b.title!=='支出 '+suffix)return b.title;
  return ({'47899':'回程機場接送','d900a':'去程機場接送','bee0e':'snoopy門票','e8fa0':'吉伊卡哇門票','7c104':'手續費'})[suffix]||b.title;
 }
+function settlement(currency){
+ const rows=extra.members.map((name,i)=>({name,i,paid:0,share:0,received:0,repaid:0,due:0,collect:0,net:0}));
+ const bills=extra.bills.filter(b=>b.currency===currency);
+ const byId=new Map(bills.map(b=>[b.id,b]));
+ for(const b of bills){
+  rows[b.payer].paid+=b.total;
+  for(const [id,n] of Object.entries(b.shares)){
+   rows[id].share+=n;
+   if(id!==b.payer){rows[id].due+=n;rows[b.payer].collect+=n;}
+  }
+ }
+ for(const p of extra.payments){
+  const b=byId.get(p.bill);
+  if(!b)continue;
+  rows[p.from].repaid+=p.amount;
+  rows[b.payer].received+=p.amount;
+ }
+ for(const r of rows){
+  r.collect-=r.received;r.due-=r.repaid;r.net=r.collect-r.due;
+ }
+ const side=sign=>rows.filter(r=>sign*r.net>0).map(r=>({id:r.i,left:Math.abs(r.net)})).sort((a,b)=>b.left-a.left);
+ const send=side(-1),receive=side(1),plan=[];
+ for(let i=0,j=0;i<send.length&&j<receive.length;){
+  const a=send[i],b=receive[j],amount=Math.min(a.left,b.left);
+  plan.push({from:a.id,to:b.id,amount});
+  a.left-=amount;b.left-=amount;
+  if(!a.left)i++;
+  if(!b.left)j++;
+ }
+ return {rows,plan};
+}
+function settlementView(){
+ return ['TWD','JPY'].map(currency=>{
+  const {rows,plan}=settlement(currency),fmt=n=>amountText(n,currency);
+  return '<section class="ledger-settlement" data-currency="'+currency+'"><h3>'+currency+' 結算</h3><div class="settle-net">'+rows.map(r=>
+   '<div><span><b>'+esc(r.name)+'</b><br><small>先付 '+fmt(r.paid)+' · 分攤 '+fmt(r.share)+'<br>已收 '+fmt(r.received)+' · 已還 '+fmt(r.repaid)+'<br>應收 '+fmt(r.collect)+' · 應付 '+fmt(r.due)+'</small></span><span class="'+(r.net>0?'pos':'neg')+'">'+(r.net?(r.net>0?'淨收':'淨付')+'<br>'+fmt(Math.abs(r.net)):'已平衡')+'</span></div>'
+  ).join('')+'</div><h3>抵銷後建議轉帳</h3><div class="settle-plan">'+(plan.length?plan.map(p=>'<div><b>'+esc(memberName(p.from))+' → '+esc(memberName(p.to))+'</b><strong>'+fmt(p.amount)+'</strong></div>').join(''):'<p>無需轉帳</p>')+'</div></section>';
+ }).join('');
+}
+
 function ledgerContent(){
+if(ledgerTab==='結算')return settlementView();
 if(ledgerTab==='新增支出'){
 const b=extra.bills.find(b=>b.id===ledgerEdit);return '<form id="ledger-expense" class="form-grid"><label class="wide">項目<input name="title" maxlength="80" required placeholder="例如：五人晚餐／三人計程車" value="'+esc(expenseLabel(b))+'"></label><label>金額<input name="amount" type="number" min="0.01" max="99999999" step="any" required inputmode="decimal" value="'+(b?b.total/factor(b.currency):'')+'"></label><label>幣別<select name="currency">'+optionList(['JPY','TWD'],b?.currency||'JPY')+'</select></label><label>誰先付款<select name="payer">'+personOptions(b?.payer??0)+'</select></label><label>日期<select name="date">'+optionList(dates,b?.date||dates[activeDay])+'</select></label><label class="wide">分攤方式<select name="mode"><option value="equal" '+(b?.mode!=='custom'?'selected':'')+'>平均分攤</option><option value="custom" '+(b?.mode==='custom'?'selected':'')+'>各自金額（不同消費）</option></select></label><fieldset class="wide people"><legend>哪些人一起分？</legend><button type="button" class="button" id="select-all-members">全選／取消全選</button>'+extra.members.map((m,i)=>'<div class="person-row"><label class="check"><input type="checkbox" name="person" value="'+i+'" '+(!b||Object.hasOwn(b.shares,i)?'checked':'')+'><span>'+esc(m)+'</span></label><input class="custom-share" aria-label="'+esc(m)+'分攤金額" name="share'+i+'" type="number" min="0" step="any" placeholder="分攤金額" value="'+(b?.shares[i]!=null?b.shares[i]/factor(b.currency):'')+'"></div>').join('')+'</fieldset><p id="split-preview" class="wide split-preview" role="status"></p><p id="ledger-error" class="wide error" role="alert"></p><button class="button primary wide">'+(b?'儲存修改':'儲存支出')+'</button></form>';
 }
 if(ledgerTab==='待結清'){
-const d=debts();return d.length?d.map(({bill:b,person,left})=>'<div class="debt-row"><div><b>'+esc(memberName(person))+' → '+esc(memberName(b.payer))+'</b><p>'+esc(expenseLabel(b))+' · '+b.date+'</p><small>分攤 '+amountText(b.shares[person],b.currency)+' · 已還 '+amountText(paidFor(b.id,person),b.currency)+'</small></div><div class="debt-amount"><strong>'+amountText(left,b.currency)+'</strong><button class="button" data-action="repay" data-value="'+b.id+':'+person+'">記錄還款</button></div></div>').join(''):'<p class="empty">目前全部結清。新增代付支出後，未還款項會顯示在這裡。</p>';
+const d=debts();return d.length?d.map(({bill:b,person,left})=>'<div class="debt-row"><div><b>'+esc(memberName(person))+' → '+esc(memberName(b.payer))+'</b><p>'+esc(expenseLabel(b))+' · '+b.date+'</p><small>分攤 '+amountText(b.shares[person],b.currency)+' · 已還 '+amountText(paidFor(b.id,person),b.currency)+'</small></div><div class="debt-amount"><strong>'+amountText(left,b.currency)+'</strong><div class="debt-actions"><button class="button" data-action="repay" data-value="'+b.id+':'+person+'">記錄還款</button><button class="button" data-action="ledger-edit" data-value="'+b.id+'">修改</button><button class="button debt-delete" data-action="ledger-delete" data-value="'+b.id+'">刪除支出</button></div></div></div>').join(''):'<p class="empty">目前全部結清。新增代付支出後，未還款項會顯示在這裡。</p>';
 }
 if(ledgerTab==='記錄還款'){
 const [id,person]=repaymentTarget.split(':'),b=extra.bills.find(b=>b.id===id);if(!b)return '<p>找不到這筆支出。</p>';const left=owed(b,person);return '<div class="settle-summary"><h3>'+esc(expenseLabel(b))+'</h3><p>'+esc(memberName(person))+' 還給 '+esc(memberName(b.payer))+'</p><strong>尚欠 '+amountText(left,b.currency)+'</strong></div><form id="repayment-form" class="form-grid"><label class="wide">這次已還金額（'+b.currency+'）<input type="number" name="amount" min="'+1/factor(b.currency)+'" max="'+left/factor(b.currency)+'" step="'+1/factor(b.currency)+'" value="'+left/factor(b.currency)+'" required inputmode="decimal"></label><small class="wide">只記錄已發生的還款；可分多次還，不會發起轉帳。</small><p class="wide error" id="ledger-error" role="alert"></p><button class="button primary wide">確認已收到款項</button></form><button class="button" data-action="ledger-tab" data-value="待結清">返回待結清</button>';
 }
-if(ledgerTab==='明細')return '<h3>代付支出</h3>'+(!extra.bills.length?'<p class="empty">尚無分帳支出。</p>':extra.bills.slice().reverse().map(b=>'<details class="bill-detail"><summary><span>'+esc(expenseLabel(b))+'<small>'+b.date+' · '+esc(memberName(b.payer))+' 先付</small></span><b>'+amountText(b.total,b.currency)+'</b></summary><ul class="list">'+Object.keys(b.shares).map(p=>'<li><div>'+esc(memberName(p))+'<small> 分攤 '+amountText(b.shares[p],b.currency)+'</small></div><b>'+(p===b.payer?'本人負擔':owed(b,p)?'未還 '+amountText(owed(b,p),b.currency):'已結清')+'</b></li>').join('')+'</ul><div class="actions"><button class="button" data-action="ledger-edit" data-value="'+b.id+'">修改</button><button class="button" data-action="ledger-delete" data-value="'+b.id+'">刪除支出</button></div></details>').join(''))+'<h3 style="margin-top:20px">還款紀錄</h3>'+(!extra.payments.length?'<p class="empty">尚無還款紀錄。</p>':extra.payments.slice().reverse().map(p=>{const b=extra.bills.find(b=>b.id===p.bill);return '<div class="debt-row"><div><b>'+esc(memberName(p.from))+' → '+esc(memberName(b.payer))+'</b><p>'+esc(expenseLabel(b))+' · '+esc(p.note||'已還款')+'</p><small>'+esc(new Date(p.at).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'}))+'</small></div><div><b>'+amountText(p.amount,b.currency)+'</b><button class="button" data-action="payment-delete" data-value="'+p.id+'">移除</button></div></div>';}).join(''))+(data.expenses.length?'<details><summary>舊版個人記帳（'+data.expenses.length+' 筆，未自動分攤）</summary><ul class="list">'+data.expenses.map(b=>'<li>'+esc(b.title)+'<b>'+money(b.amount,b.currency)+'</b></li>').join('')+'</ul></details>':'');
+if(ledgerTab==='明細')return '<h3>代付支出</h3>'+(!extra.bills.length?'<p class="empty">尚無分帳支出。</p>':extra.bills.slice().reverse().map(b=>'<details class="bill-detail"><summary><span>'+esc(expenseLabel(b))+'<small>'+b.date+' · '+esc(memberName(b.payer))+' 先付</small></span><b>'+amountText(b.total,b.currency)+'</b></summary><ul class="list">'+Object.keys(b.shares).map(p=>'<li><div>'+esc(memberName(p))+'<small> 分攤 '+amountText(b.shares[p],b.currency)+(p===b.payer?'':' · 已還 '+amountText(paidFor(b.id,p),b.currency))+'</small></div><b>'+(p===b.payer?'本人負擔':owed(b,p)?'未還 '+amountText(owed(b,p),b.currency):'已結清')+'</b></li>').join('')+'</ul><div class="actions"><button class="button" data-action="ledger-edit" data-value="'+b.id+'">修改</button><button class="button" data-action="ledger-delete" data-value="'+b.id+'">刪除支出</button></div></details>').join(''))+'<h3 style="margin-top:20px">還款紀錄</h3>'+(!extra.payments.length?'<p class="empty">尚無還款紀錄。</p>':extra.payments.slice().reverse().map(p=>{const b=extra.bills.find(b=>b.id===p.bill);return '<div class="debt-row"><div><b>'+esc(memberName(p.from))+' → '+esc(memberName(b.payer))+'</b><p>'+esc(expenseLabel(b))+' · '+esc(p.note||'已還款')+'</p><small>'+esc(new Date(p.at).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'}))+'</small></div><div><b>'+amountText(p.amount,b.currency)+'</b><button class="button" data-action="payment-delete" data-value="'+p.id+'">移除</button></div></div>';}).join(''))+(data.expenses.length?'<details><summary>舊版個人記帳（'+data.expenses.length+' 筆，未自動分攤）</summary><ul class="list">'+data.expenses.map(b=>'<li>'+esc(b.title)+'<b>'+money(b.amount,b.currency)+'</b></li>').join('')+'</ul></details>':'');
 return '<p>資料保存在此裝置的瀏覽器。重新整理會保留；目前沒有多人即時同步。可匯出備份，再用另一台裝置匯入同一份帳本。</p><div class="actions" style="margin:14px 0"><button class="button" data-action="ledger-export">匯出完整備份</button><button class="button" data-action="ledger-import">匯入帳本</button><input type="file" id="ledger-import" accept="application/json,.json" hidden></div><small>匯入會取代目前分帳帳本，採買與準備清單也一併還原，操作前會確認。</small><h3>五位旅伴</h3><p>'+extra.members.map(esc).join('、')+'</p>';
 }
 function ledgerTotals(){let all={JPY:0,TWD:0},left={JPY:0,TWD:0};extra.bills.forEach(b=>all[b.currency]+=b.total);debts().forEach(d=>left[d.bill.currency]+=d.left);return '<section class="card"><h2>這本帳的總覽</h2><div class="stats" style="margin-top:14px">'+['JPY','TWD'].map(c=>'<div><small>'+c+' 旅費</small><b>'+amountText(all[c],c)+'</b><small>尚待還款 '+amountText(left[c],c)+'</small></div>').join('')+'</div><details style="margin-top:18px"><summary>各自應收／應付</summary><ul class="list">'+extra.members.map((m,i)=>'<li><b>'+esc(m)+'</b><div>'+['JPY','TWD'].map(c=>{let receive=0,pay=0;debts().filter(d=>d.bill.currency===c).forEach(d=>{if(Number(d.bill.payer)===i)receive+=d.left;if(Number(d.person)===i)pay+=d.left;});return '<p><small>'+c+' 應收 '+amountText(receive,c)+'／應付 '+amountText(pay,c)+'</small></p>';}).join('')+'</div></li>').join('')+'</ul></details><small>兩種幣別獨立記帳，不自動套用匯率。住宿等預訂費用不會自動加入。</small></section>';}
@@ -552,7 +593,7 @@ function syncBadge(){return '<div id="cloud-sync-status" class="cloud-status" ro
 function updateSyncBadge(){const node=document.querySelector('#cloud-sync-status');if(!node)return;const pending=syncLocal.queue.length,conflicts=syncLocal.conflicts.length;node.classList.toggle('pending',!!pending||!!conflicts||!!syncError);node.innerHTML='<b>'+(!navigator.onLine?(pending?'離線・'+pending+' 筆待同步':'離線・僅顯示本機帳本'):conflicts?'有 '+conflicts+' 筆未同步草稿':pending?'同步中・'+pending+' 筆待上傳':syncError?'同步暫停':syncReady?'共用帳本已同步':'正在連接共用帳本…')+'</b><small>'+(syncError?esc(syncError):syncLastAt?'更新時間 '+syncLastAt.toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'}):'免費後端首次啟動可能需要稍候。')+'</small><div class="actions"><button class="button" data-action="cloud-refresh">重新同步</button>'+(conflicts?'<button class="button" data-action="cloud-drafts">下載未同步草稿</button>':'')+'</div>';
 }
 function tagCloudForms(){const f=document.querySelector('#ledger-expense');if(f){f.dataset.cloudEditId=ledgerEdit;f.dataset.cloudBefore=JSON.stringify(extra.bills.find(b=>b.id===ledgerEdit)||null);}const p=document.querySelector('#profile-form');if(p)p.dataset.cloudBefore=JSON.stringify(extra.members);updateSyncBadge();}
-function mergeLocalLedger(l){validateBackup({version:1,ledger:l});if(!same(l.members,extra.members))throw Error('備份與共用帳本的成員姓名不同，請確認五人的對應後再匯入。');for(const kind of ['bills','payments']){for(const record of l[kind]){const existing=extra[kind].find(x=>x.id===record.id);if(existing&&!same(existing,record))throw Error('同編號的 '+(kind==='bills'?'支出':'還款')+' 已有不同版本，請改由明細手動確認。');}}for(const kind of ['bills','payments'])for(const r of l[kind])if(!extra[kind].some(x=>x.id===r.id))extra[kind].push(r);}
+function mergeLocalLedger(l){validateBackup({version:1,ledger:l});if(!same(l.members,extra.members)&&!l.members.every((m,i)=>m==='旅伴'+(i+1)))throw Error('備份與共用帳本的成員姓名不同，請確認五人的對應後再匯入。');for(const kind of ['bills','payments']){for(const record of l[kind]){const existing=extra[kind].find(x=>x.id===record.id);if(existing&&!same(existing,record))throw Error('同編號的 '+(kind==='bills'?'支出':'還款')+' 已有不同版本，請改由明細手動確認。');}}for(const kind of ['bills','payments'])for(const r of l[kind])if(!extra[kind].some(x=>x.id===r.id))extra[kind].push(r);}
 function downloadSyncDrafts(){const payload={version:1,exportedAt:new Date().toISOString(),pending:syncLocal.queue,conflicts:syncLocal.conflicts};const url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='東京旅行_未同步草稿.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 const oldExpenseRenderer=expenses;expenses=function(){let html=oldExpenseRenderer();return syncBadge()+html;};
 renderers.expenses=expenses;
@@ -1114,6 +1155,7 @@ route();
 </style>
 
 <style>
+.ledger-settlement .settle-net div,.ledger-settlement .settle-plan div{flex-wrap:wrap;gap:6px}.ledger-settlement .settle-net span:last-child{text-align:right}.ledger-settlement+.ledger-settlement{margin-top:24px}.debt-row:has(.debt-actions){flex-wrap:wrap}.debt-actions{margin-top:6px}
 .settle-net{display:grid;gap:6px;margin:10px 0 16px}
 .settle-net div{display:flex;justify-content:space-between;gap:12px;padding:10px 14px;border:1px solid var(--line,#ddd);border-radius:14px;background:rgba(255,255,255,.65)}
 .settle-net .pos{color:#1d6b4f;font-weight:800}
