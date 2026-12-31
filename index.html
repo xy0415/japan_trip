@@ -489,7 +489,7 @@ const debts=()=>extra.bills.flatMap(b=>Object.keys(b.shares).filter(p=>p!==b.pay
 const memberName=id=>extra.members[Number(id)]||'未知成員';
 const personOptions=selected=>extra.members.map((m,i)=>'<option value="'+i+'" '+(String(i)===String(selected)?'selected':'')+'>'+esc(m)+'</option>').join('');
 const optionList=(items,selected)=>items.map(i=>'<option '+(i===selected?'selected':'')+'>'+i+'</option>').join('');
-function expenses(){return '<section class="card">'+sectionHead('wallet','五人旅行分帳','代付、分次還款、剩餘應收一目了然')+tabButtons(['新增支出','待結清','結算','明細','備份與成員'],ledgerTab,'ledger-tab')+'<p class="muted">'+(ledgerTab==='結算'?'依已記錄的還款分幣別抵銷。建議轉帳不會自動修改帳目。':ledgerTab==='新增支出'?'選付款人，再勾選實際參與的人。付款人沒參與也能代付。':'日圓與台幣分開結清；還款不會重複算成旅費。')+'</p>'+ledgerContent()+stateMessage()+'</section>'+ledgerTotals();}
+function expenses(){return '<section class="card">'+sectionHead('wallet','五人旅行分帳','代付、分次還款、剩餘應收一目了然')+tabButtons(['新增支出','待結清','結算','明細','備份與成員'],ledgerTab,'ledger-tab')+'<p class="muted">'+(ledgerTab==='結算'?'付款人 → 收款人。同方向、同幣別的未還金額合併列出。':ledgerTab==='新增支出'?'選付款人，再勾選實際參與的人。付款人沒參與也能代付。':'日圓與台幣分開結清；還款不會重複算成旅費。')+'</p>'+ledgerContent()+stateMessage()+'</section>'+ledgerTotals();}
 // Pre-upgrade devices may still have the old public placeholders while offline.
 // Resolve only the display text. Leave stored records and queued operations intact.
 function expenseLabel(b){
@@ -499,15 +499,12 @@ function expenseLabel(b){
  return ({'47899':'回程機場接送','d900a':'去程機場接送','bee0e':'snoopy門票','e8fa0':'吉伊卡哇門票','7c104':'手續費'})[suffix]||b.title;
 }
 function settlement(currency){
- const rows=extra.members.map((name,i)=>({name,i,paid:0,share:0,received:0,repaid:0,due:0,collect:0,net:0}));
+ const rows=extra.members.map((name,i)=>({name,i,paid:0,share:0,received:0,repaid:0,due:0,collect:0}));
  const bills=extra.bills.filter(b=>b.currency===currency);
  const byId=new Map(bills.map(b=>[b.id,b]));
  for(const b of bills){
   rows[b.payer].paid+=b.total;
-  for(const [id,n] of Object.entries(b.shares)){
-   rows[id].share+=n;
-   if(id!==b.payer){rows[id].due+=n;rows[b.payer].collect+=n;}
-  }
+  for(const [id,n] of Object.entries(b.shares))rows[id].share+=n;
  }
  for(const p of extra.payments){
   const b=byId.get(p.bill);
@@ -515,29 +512,28 @@ function settlement(currency){
   rows[p.from].repaid+=p.amount;
   rows[b.payer].received+=p.amount;
  }
- for(const r of rows){
-  r.collect-=r.received;r.due-=r.repaid;r.net=r.collect-r.due;
+ // Each debt already deducts only payments by this person on this bill.
+ const pairs=new Map();
+ for(const {bill,person:from,left} of debts()){
+  if(bill.currency!==currency)continue;
+  const to=bill.payer,key=from+'>'+to;
+  if(!pairs.has(key))pairs.set(key,{from,to,amount:0});
+  pairs.get(key).amount+=left;
+  rows[from].due+=left;
+  rows[to].collect+=left;
  }
- const side=sign=>rows.filter(r=>sign*r.net>0).map(r=>({id:r.i,left:Math.abs(r.net)})).sort((a,b)=>b.left-a.left);
- const send=side(-1),receive=side(1),plan=[];
- for(let i=0,j=0;i<send.length&&j<receive.length;){
-  const a=send[i],b=receive[j],amount=Math.min(a.left,b.left);
-  plan.push({from:a.id,to:b.id,amount});
-  a.left-=amount;b.left-=amount;
-  if(!a.left)i++;
-  if(!b.left)j++;
- }
- return {rows,plan};
+ return {rows,plan:[...pairs.values()]};
 }
 function settlementView(){
  return ['TWD','JPY'].map(currency=>{
   const {rows,plan}=settlement(currency),fmt=n=>amountText(n,currency);
-  return '<section class="ledger-settlement" data-currency="'+currency+'"><h3>'+currency+' 結算</h3><div class="settle-net">'+rows.map(r=>
-   '<div><span><b>'+esc(r.name)+'</b><br><small>先付 '+fmt(r.paid)+' · 分攤 '+fmt(r.share)+'<br>已收 '+fmt(r.received)+' · 已還 '+fmt(r.repaid)+'<br>應收 '+fmt(r.collect)+' · 應付 '+fmt(r.due)+'</small></span><span class="'+(r.net>0?'pos':'neg')+'">'+(r.net?(r.net>0?'淨收':'淨付')+'<br>'+fmt(Math.abs(r.net)):'已平衡')+'</span></div>'
-  ).join('')+'</div><h3>抵銷後建議轉帳</h3><div class="settle-plan">'+(plan.length?plan.map(p=>'<div><b>'+esc(memberName(p.from))+' → '+esc(memberName(p.to))+'</b><strong>'+fmt(p.amount)+'</strong></div>').join(''):'<p>無需轉帳</p>')+'</div></section>';
+  return '<section class="ledger-settlement" data-currency="'+currency+'"><h3>'+currency+' 待付款項</h3><div class="settle-plan">'+
+   (plan.length?plan.map(p=>'<div><b>'+esc(memberName(p.from))+' → '+esc(memberName(p.to))+'</b><strong>'+fmt(p.amount)+'</strong></div>').join(''):'<p>無待付款項</p>')+
+   '</div><h3>每人明細</h3><div class="settle-members">'+rows.map(r=>
+    '<div><span><b>'+esc(r.name)+'</b><br><small>先付 '+fmt(r.paid)+' · 分攤 '+fmt(r.share)+'<br>已收 '+fmt(r.received)+' · 已還 '+fmt(r.repaid)+'</small></span><span>應收 '+fmt(r.collect)+'<br>應付 '+fmt(r.due)+'</span></div>'
+   ).join('')+'</div></section>';
  }).join('');
 }
-
 function ledgerContent(){
 if(ledgerTab==='結算')return settlementView();
 if(ledgerTab==='新增支出'){
@@ -1155,11 +1151,9 @@ route();
 </style>
 
 <style>
-.ledger-settlement .settle-net div,.ledger-settlement .settle-plan div{flex-wrap:wrap;gap:6px}.ledger-settlement .settle-net span:last-child{text-align:right}.ledger-settlement+.ledger-settlement{margin-top:24px}.debt-row:has(.debt-actions){flex-wrap:wrap}.debt-actions{margin-top:6px}
-.settle-net{display:grid;gap:6px;margin:10px 0 16px}
-.settle-net div{display:flex;justify-content:space-between;gap:12px;padding:10px 14px;border:1px solid var(--line,#ddd);border-radius:14px;background:rgba(255,255,255,.65)}
-.settle-net .pos{color:#1d6b4f;font-weight:800}
-.settle-net .neg{color:#a33b2e;font-weight:800}
+.ledger-settlement .settle-members div,.ledger-settlement .settle-plan div{flex-wrap:wrap;gap:6px}.ledger-settlement .settle-members span:last-child{text-align:right}.ledger-settlement+.ledger-settlement{margin-top:24px}.debt-row:has(.debt-actions){flex-wrap:wrap}.debt-actions{margin-top:6px}
+.settle-members{display:grid;gap:6px;margin:10px 0 16px}
+.settle-members div{display:flex;justify-content:space-between;gap:12px;padding:10px 14px;border:1px solid var(--line,#ddd);border-radius:14px;background:rgba(255,255,255,.65)}
 .settle-plan{display:grid;gap:8px;margin:10px 0}
 .settle-plan div{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 16px;border:1px solid #c9d6cc;border-radius:16px;background:rgba(255,255,255,.82)}
 .settle-plan b{font-size:16px}
