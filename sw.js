@@ -1,4 +1,4 @@
-const CACHE='trip-pwa-20261231-v3';
+const CACHE='trip-pwa-20261231-v4';
 const STATIC=['./','./index.html','./private.html','./manifest.webmanifest','./pwa-start.js','./icons/app-180.png','./icons/app-192.png','./icons/app-512.png','./icons/app-maskable-512.png',...Array.from({length:5},(_,i)=>'./route-assets/public-route-'+(i+1)+(i===4?'-v2':'')+'.webp')];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(STATIC.map(p=>new Request(p,{cache:"reload"})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('trip-pwa-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
