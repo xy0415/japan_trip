@@ -489,7 +489,7 @@ const debts=()=>extra.bills.flatMap(b=>Object.keys(b.shares).filter(p=>p!==b.pay
 const memberName=id=>extra.members[Number(id)]||'未知成員';
 const personOptions=selected=>extra.members.map((m,i)=>'<option value="'+i+'" '+(String(i)===String(selected)?'selected':'')+'>'+esc(m)+'</option>').join('');
 const optionList=(items,selected)=>items.map(i=>'<option '+(i===selected?'selected':'')+'>'+i+'</option>').join('');
-function expenses(){return '<section class="card">'+sectionHead('wallet','五人旅行分帳','代付、分次還款、剩餘應收一目了然')+tabButtons(['新增支出','待結清','結算','明細','備份與成員'],ledgerTab,'ledger-tab')+'<p class="muted">'+(ledgerTab==='結算'?'付款人 → 收款人。同方向、同幣別的未還金額合併列出。':ledgerTab==='新增支出'?'選付款人，再勾選實際參與的人。付款人沒參與也能代付。':'日圓與台幣分開結清；還款不會重複算成旅費。')+'</p>'+ledgerContent()+stateMessage()+'</section>'+ledgerTotals();}
+function expenses(){return '<section class="card">'+sectionHead('wallet','五人旅行分帳','代付、分次還款、剩餘應收一目了然')+tabButtons(['新增支出','待結清','結算','明細','備份與成員'],ledgerTab,'ledger-tab')+'<p class="muted">'+(ledgerTab==='結算'?'兩人互欠可抵銷，不跨人抵銷。台幣與日圓分開計算。':ledgerTab==='新增支出'?'選付款人，再勾選實際參與的人。付款人沒參與也能代付。':'日圓與台幣分開結清；還款不會重複算成旅費。')+'</p>'+ledgerContent()+stateMessage()+'</section>'+ledgerTotals();}
 // Pre-upgrade devices may still have the old public placeholders while offline.
 // Resolve only the display text. Leave stored records and queued operations intact.
 function expenseLabel(b){
@@ -522,14 +522,20 @@ function settlement(currency){
   rows[from].due+=left;
   rows[to].collect+=left;
  }
- return {rows,plan:[...pairs.values()]};
+ // Only the reverse direction of this exact pair can reduce a suggestion.
+ const plan=[];
+ for(const {from,to,amount} of pairs.values()){
+  const difference=amount-(pairs.get(to+'>'+from)?.amount??0);
+  if(difference>0)plan.push({from,to,amount:difference});
+ }
+ return {rows,plan};
 }
 function settlementView(){
  return ['TWD','JPY'].map(currency=>{
   const {rows,plan}=settlement(currency),fmt=n=>amountText(n,currency);
-  return '<section class="ledger-settlement" data-currency="'+currency+'"><h3>'+currency+' 待付款項</h3><div class="settle-plan">'+
-   (plan.length?plan.map(p=>'<div><b>'+esc(memberName(p.from))+' → '+esc(memberName(p.to))+'</b><strong>'+fmt(p.amount)+'</strong></div>').join(''):'<p>無待付款項</p>')+
-   '</div><h3>每人明細</h3><div class="settle-members">'+rows.map(r=>
+  return '<section class="ledger-settlement" data-currency="'+currency+'"><h3>'+currency+' 建議轉帳</h3><div class="settle-plan">'+
+   (plan.length?plan.map(p=>'<div><b>'+esc(memberName(p.from))+' → '+esc(memberName(p.to))+'</b><strong>'+fmt(p.amount)+'</strong></div>').join(''):'<p>無需轉帳</p>')+
+   '</div><h3>每人明細（抵銷前）</h3><div class="settle-members">'+rows.map(r=>
     '<div><span><b>'+esc(r.name)+'</b><br><small>先付 '+fmt(r.paid)+' · 分攤 '+fmt(r.share)+'<br>已收 '+fmt(r.received)+' · 已還 '+fmt(r.repaid)+'</small></span><span>應收 '+fmt(r.collect)+'<br>應付 '+fmt(r.due)+'</span></div>'
    ).join('')+'</div></section>';
  }).join('');
