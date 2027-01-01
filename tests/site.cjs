@@ -59,7 +59,45 @@ async function day(p,i){
  assert.equal(await p.locator('#stops .when-edit').count(),stops[i].length);
  assert.equal(await p.locator('.day[aria-pressed=true] small').textContent(),'01.'+(18+i)+'・'+'一二三四五'[i]);
  assert((await p.locator('[data-route-image]').getAttribute('src')).endsWith('public-route-'+(i+1)+(i===4?'-v2':'')+'.webp'));
- if(i===4)for(const s of ['阿美橫町','末廣町站 → 田原町站','15:00','15:15','17:00–17:30','17:50','20:20','BR195'])assert((await p.locator('#stops').textContent()).includes(s));
+ if(i===4)for(const s of ['阿美橫町','末廣町站 → 田原町站','15:00','15:15','17:00–17:30','17:50','20:20','BR195'])assert((await p.locator('#stops').textContent()).replace(/\s*→\s*/g,' → ').includes(s));
+ const transit=await p.evaluate(()=>{
+  const cards=[...document.querySelectorAll('#stops .trip-transit')];
+  const errors=[];
+  const box=el=>el.getBoundingClientRect();
+  const check=(ok,key)=>{if(!ok)errors.push(key)};
+  const facts=s=>Array.from(s.replace(/電車：銀座線淺草站|電車：|步行：|航班：/g,v=>v==='電車：銀座線淺草站'?'淺草站':'').replace(/[\s（），。：｜；]/g,'')).sort().join('');
+  cards.forEach((el,n)=>{
+   const original=travelRoutes[activeDay][n];
+   const copy=el.cloneNode(true);
+   copy.querySelectorAll('.trip-transfer').forEach(e=>e.remove());
+   const text=copy.textContent.replace(/^步行(?!至)|^航班/,'');
+   check(facts(original)===facts(text),n+' content');
+   const start=box(el.querySelector('.trip-text')).left;
+   for(const c of el.querySelectorAll('.trip-line,.trip-route,.trip-transfer,.trip-note')){
+    check(Math.abs(box(c).left-start)<1,n+' alignment');
+   }
+   for(const c of [el,...el.querySelectorAll('span')])check(c.scrollWidth<=c.clientWidth+1,n+' width '+c.className);
+   for(const c of el.querySelectorAll('.trip-time,.trip-unit,.trip-arrow')){
+    const range=document.createRange();range.selectNodeContents(c);
+    if(c.matches('.trip-arrow'))range.setEnd(c.nextSibling,2);
+    const rects=[...range.getClientRects()];
+    check(rects.every(r=>Math.abs(r.top-rects[0].top)<5),n+' wrapped '+c.className);
+   }
+   for(const c of el.querySelectorAll('.trip-station')){
+    if(!c.textContent.includes('站')||c.textContent.includes('附近')||c.textContent.includes('Grandberry'))continue;
+    check(box(c).height<parseFloat(getComputedStyle(c).lineHeight)+2,n+' split station');
+   }
+   check(!/站：|電車：/.test(el.innerText),n+' redundant label');
+  });
+  for(const el of document.querySelectorAll('#stops .stop')){
+   const pin=el.querySelector('.map-point');
+   check(pin&&Math.abs(box(pin).top-box(el.querySelector('h3')).top)<17&&pin.getAttribute('aria-label'),'pin');
+  }
+  check(document.querySelectorAll('#stops .trip-mode').length===[6,8,9,12,7][activeDay],'legs');
+  check(document.querySelectorAll('#stops .trip-transfer').length===[0,2,3,3,0][activeDay],'changes');
+  return errors;
+ });
+ assert.deepEqual(transit,[]);
 }
 async function prep(p){
  await nav(p,'prep');

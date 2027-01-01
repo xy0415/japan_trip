@@ -248,13 +248,59 @@ return '<section id="flights" class="card flight-card">'+head('plane','航班資
 '<details class="card detail-card" id="flight-details"><summary>航班、行李及住宿詳細資料</summary><p>航班時間為當地時間。託運 1 件 23 kg（三邊合計 158 cm）、手提 1 件 7 kg（56 × 36 × 23 cm），另有個人物品 1 件（40 × 30 × 10 cm）。座位以報到結果為準。</p><p>TABI Asakusa：1/18–1/22，五人四晚。入住時間請以確認書為準；退房 11:00 前。可免費寄放入住前及退房後當日行李。電話 +81 3 3841 5088。</p>'+out('https://www.medakyaya.mom/en/tabi/locations/asakusa/faq/','飯店常見問題 ↗')+'</details>'+
 privateBookingCard();
 }
+// Format the active route text without changing the itinerary or its search indices.
+function tripTransit(raw){
+ const mode=raw.match(/^(.*?)(電車|步行|航班)：(.+)$/);
+ const fallback=()=>'<p class="trip-transit">'+esc(raw)+'</p>';
+ if(!mode)return fallback();
+ const [,before,kind,content]=mode;
+ const icon=kind==='航班'?ico('plane'):'<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">'+(kind==='步行'?
+  '<circle cx="13" cy="4" r="2"/><path d="m8 21 3-7-2-4 4-3 3 5 3 1m-8 1 5 7M5 12l4-2"/>':
+  '<rect x="5" y="3" width="14" height="15" rx="4"/><path d="M5 10h14M12 3v7M8 18l-2 3m10-3 2 3M9 14h.01M15 14h.01"/>')+'</svg>';
+ const note=text=>text?'<span class="trip-note">'+esc(text).replace(/(?:約\s*)?\d+(?:[–-]\d+)?\s*分鐘|\d{1,2}:\d{2}(?:\s*(?:出發|抵達|訂位|前抵達|後離開|起飛|開門))?|\d+\/\d+/g,'<span class="trip-time">$&</span>')+'</span>':'';
+ const legs=content.split(/；(?=[^；｜。→]+ → [^；｜。→]+｜)/);
+ let html=note(before),last='';
+ for(const part of legs){
+  let route,line,extra='';
+  if(kind==='步行'){
+   const cut=part.search(/，|（八公/);
+   route=cut<0?part:part.slice(0,cut);
+   line=kind;extra=cut<0?'':part.slice(cut).replace(/^，/,'');
+  }else if(kind==='航班'){
+   const flight=part.match(/^(.+?)(?:（([^）]+)）|｜([^，]+))[；，](.*)$/);
+   if(!flight)return fallback();
+   route=flight[1];line='航班 '+(flight[2]||flight[3]);extra=flight[4];
+  }else{
+   const rail=part.match(/^(.+?)｜([^（，；]+)(.*)$/);
+   if(rail){
+    [,route,line,extra]=rail;
+    if(extra.startsWith('（G）')){line+='（G）';extra=extra.slice(3)}
+    // Keep through-service wording attached to the line name.
+    if(route.startsWith('銀座線')&&line.endsWith('銀座線'))route=route.slice(3);
+   }else{
+    const prefix=part.match(/^(都營大江戶線|東京 Metro 銀座線)(.+? → [^（]+)(（.*)$/);
+    if(!prefix)return fallback();
+    [,line,route,extra]=prefix;
+   }
+   extra=extra.replace(/^[，；]/,'');
+  }
+  const stops=route.split(' → ');
+  if(stops.length<2)return fallback();
+  if(last&&last===stops[0]&&!extra.includes('可不換車'))html+='<span class="trip-transfer">'+esc(last)+'轉乘</span>';
+  last=stops[stops.length-1];
+  const name=esc(line).replace('銀座線（G）','<span class="trip-unit">銀座線<span class="trip-g">G</span></span>').replace(/SKY ACCESS|Access Express|東京 Metro|JR [^ ]+線/g,'<span class="trip-unit">$&</span>');
+  html+='<span class="trip-mode">'+icon+'</span><span class="trip-text"><span class="trip-line">'+name+'</span><span class="trip-route">'+
+   stops.map((stop,i)=>'<span class="trip-station">'+(i?'<span class="trip-arrow">→</span>&nbsp;':'')+esc(stop).replace('附近的八十八鎌倉','附近的<wbr>八十八鎌倉').replace('Park 站','Park&nbsp;站')+'</span>').join('')+'</span></span>'+note(extra);
+ }
+ return '<p class="trip-transit">'+html+'</p>';
+}
 function itinerary(){
 const day=days[activeDay],[lat,lon,span]=day.center;
 const bbox=[lon-span,lat-span*.58,lon+span,lat+span*.58].join('%2C');
 const stops=day.stops.map((stop,index)=>({stop,index})).filter(({stop})=>stop.join(' ').toLowerCase().includes(searchInPlan.toLowerCase()));
 return routeMapCard(activeDay)+
 '<div class="day-grid" aria-label="切換行程日期">'+dates.map((date,index)=>'<button class="day" data-action="day" data-value="'+index+'" aria-pressed="'+(activeDay===index)+'">Day '+(index+1)+'<small class="mono">'+date+'・'+weekdays[index]+'</small></button>').join('')+'</div>'+
-'<section class="card">'+sectionHead('calendar',day.title,dates[activeDay]+'（週'+weekdays[activeDay]+'）')+'<label class="search">'+ico('search')+'<input id="plan-search" type="search" aria-label="搜尋當日景點" placeholder="搜尋當日景點" value="'+esc(searchInPlan)+'"></label><ol id="stops" class="timeline" style="margin-top:14px">'+(stops.length?stops.map(({stop:[time,title,note,place],index})=>'<li>'+(time?'<span class="when mono">'+esc(time)+'</span>':'<span class="when muted">—</span>')+'<div class="dot-column"><span>'+ (index+1)+'</span></div><div class="stop"><div><h3>'+esc(title)+'</h3><small>'+esc(note)+'</small>'+(index>0&&travelRoutes[activeDay][index-1]?'<p style="margin-top:8px">🚆 '+esc(travelRoutes[activeDay][index-1])+'</p>':'')+'</div>'+(place?out(maps(place),ico('pin')+'<span hidden>開啟'+esc(title)+'地圖</span>','map-point').replace('class="map-point"','class="map-point" aria-label="開啟'+esc(title)+'地圖"'):'')+'</div></li>').join(''):'<li class="empty">沒有符合的景點。</li>')+'</ol></section>';
+'<section class="card">'+sectionHead('calendar',day.title,dates[activeDay]+'（週'+weekdays[activeDay]+'）')+'<label class="search">'+ico('search')+'<input id="plan-search" type="search" aria-label="搜尋當日景點" placeholder="搜尋當日景點" value="'+esc(searchInPlan)+'"></label><ol id="stops" class="timeline" style="margin-top:14px">'+(stops.length?stops.map(({stop:[time,title,note,place],index})=>'<li>'+(time?'<span class="when mono">'+esc(time)+'</span>':'<span class="when muted">—</span>')+'<div class="dot-column"><span>'+ (index+1)+'</span></div><div class="stop"><div><h3>'+esc(title)+'</h3><small>'+esc(note)+'</small>'+'</div>'+(place?out(maps(place),ico('pin')+'<span hidden>開啟'+esc(title)+'地圖</span>','map-point').replace('class="map-point"','class="map-point" aria-label="開啟'+esc(title)+'地圖"'):'')+(index>0&&travelRoutes[activeDay][index-1]?tripTransit(travelRoutes[activeDay][index-1]):'')+'</div></li>').join(''):'<li class="empty">沒有符合的景點。</li>')+'</ol></section>';
 }
 function prep(){
 const groups=prepTab==='待辦'?[['證件及預約',prepTasks.documents],['交通',prepTasks.transport]]:[['行李及衣物',prepTasks.packing]];
@@ -1492,6 +1538,22 @@ render();
 </script>
 
 <style>
+#stops .stop{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:0 6px;min-width:0}
+#stops .map-point{align-self:start;min-width:44px;min-height:44px;margin:-7px -7px 0 0}
+#stops .trip-transit{grid-column:1/-1;display:grid;grid-template-columns:26px minmax(0,1fr);gap:5px 7px;margin:10px 0 0;padding-top:10px;border-top:1px solid var(--line);font-size:13px;line-height:1.6;text-align:left;color:var(--ink);overflow-wrap:normal}
+.trip-mode{grid-column:1;display:grid;place-items:center;width:26px;height:26px;background:#eeedf2;border-radius:9px}
+.trip-mode .icon{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.trip-text,.trip-note,.trip-transfer{grid-column:2;min-width:0}
+.trip-line{display:block;font-weight:650;font-size:14px;word-break:keep-all}
+.trip-g{display:inline-grid;place-items:center;margin-left:4px;width:17px;height:17px;border:2px solid #e6a52a;border-radius:50%;font-size:10px;line-height:1;vertical-align:middle}
+.trip-route{display:flex;flex-wrap:wrap;column-gap:5px;font-weight:550;margin-top:3px}
+.trip-station,.trip-unit{display:inline-block;max-width:100%;word-break:keep-all;overflow-wrap:normal}
+.trip-arrow,.trip-transfer,.trip-note{color:var(--muted)}
+.trip-time{white-space:nowrap;font-weight:600;font-variant-numeric:tabular-nums}
+.trip-note,.trip-transfer{font-size:12px}
+.trip-transfer{position:relative;font-weight:600}
+.trip-transfer:before{content:"";position:absolute;left:-20px;height:100%;border-left:1px dashed #babac6}
+@media(max-width:360px){#stops .trip-transit{grid-template-columns:22px minmax(0,1fr);column-gap:5px;font-size:12px}.trip-mode{width:22px;height:22px}.trip-line{font-size:13px}.trip-transfer:before{left:-16px}}
 .static-map-link{display:block;width:100%;padding:0;border:none;background:none}
 html.map-open,html.map-open body{overflow:hidden;overscroll-behavior:none}
 #map-viewer{position:fixed;inset:0;margin:0;padding:0;border:0;border-radius:0;width:100%;height:100%;max-width:none;max-height:none;overflow:hidden;background:#101713ed;color:white}
